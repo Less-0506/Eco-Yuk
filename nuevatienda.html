@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Eco-Yuk | Tienda Online</title>
+  <style>
+    body {
+      font-family: 'Roboto', sans-serif;
+      background: #f7fbe8;
+      margin: 0;
+      padding: 0;
+      color: #333;
+    }
+    header, footer {
+      background: linear-gradient(135deg, #d8e3c9, #c8d5b9);
+      color: #3d5a40;
+      padding: 15px;
+      text-align: center;
+    }
+    header h1, footer {
+      margin: 0;
+    }
+    #products {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 20px;
+    }
+    .product-card {
+      background: white;
+      border: 1px solid #cfe3c1;
+      border-radius: 12px;
+      width: 240px;
+      margin: 10px;
+      padding: 15px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    .product-card img {
+      width: 100%;
+      height: 160px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .product-card h3 {
+      color: #3d5a40;
+    }
+    .product-description {
+      display: none;
+      font-size: 0.9em;
+      color: #4a4a4a;
+      margin-top: 10px;
+      text-align: left;
+    }
+    button {
+      margin-top: 8px;
+      padding: 8px;
+      border: none;
+      border-radius: 20px;
+      background: #4a7c59;
+      color: white;
+      cursor: pointer;
+      font-weight: bold;
+      width: 90%;
+    }
+    button:hover {
+      background: #365f45;
+    }
+    #cart {
+      padding: 20px;
+      background: #ffffff;
+      max-width: 600px;
+      margin: 20px auto;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    #cart table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 1rem;
+    }
+    #cart th, #cart td {
+      padding: 10px;
+      border-bottom: 1px solid #ccc;
+      text-align: left;
+    }
+    .remove-btn {
+      background: #e53935;
+      border-radius: 12px;
+    }
+    .remove-btn:hover {
+      background: #c62828;
+    }
+    textarea, input {
+      width: 100%;
+      padding: 10px;
+      margin-top: 10px;
+      margin-bottom: 15px;
+      box-sizing: border-box;
+      border-radius: 10px;
+      border: 1px solid #ccc;
+    }
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Eco-Yuk Tienda Online</h1>
+</header>
+
+<section id="products"></section>
+
+<section id="cart" class="hidden">
+  <h2>Tu Carrito</h2>
+  <table id="cart-items"></table>
+  <p><strong>Total:</strong> $<span id="total-price">0.00</span> MXN</p>
+
+  <h3>Dirección de Envío</h3>
+  <form id="shipping-form">
+    <input type="text" id="nombre" placeholder="Nombre completo" required>
+    <textarea id="direccion" placeholder="Dirección completa de envío" required></textarea>
+  </form>
+
+  <form id="paypal-form" action="https://www.sandbox.paypal.com/cgi-bin/webscr" method="post" target="_blank" onsubmit="return validateShippingForm()">
+    <input type="hidden" name="cmd" value="_xclick">
+    <input type="hidden" name="business" value="tucorreo-facilitador@dominio.com">
+    <input type="hidden" name="item_name" value="Compra Eco-Yuk">
+    <input type="hidden" id="paypal-amount" name="amount" value="0.00">
+    <input type="hidden" name="currency_code" value="MXN">
+    <button type="submit" onclick="updatePaypalAmount()">Pagar con PayPal</button>
+  </form>
+</section>
+
+<footer>
+  &copy; 2025 Eco-Yuk. Todos los derechos reservados.
+</footer>
+
+<script>
+  const products = [
+    {
+      id: 1,
+      name: "Jabón de Yuca 80 gr",
+      price: 45.00,
+      img: "jaboncito.jpeg",
+      description: "Relajante aroma natural de lavanda. Calma tu piel y mente. Hecho con yuca natural, aceite de coco, lavanda y glicerina vegetal."
+    }
+  ];
+
+  let cart = [];
+
+  function displayProducts() {
+    const section = document.getElementById("products");
+    products.forEach(p => {
+      const card = document.createElement("div");
+      card.className = "product-card";
+      card.innerHTML = `
+        <img src="${p.img}" alt="${p.name}">
+        <h3>${p.name}</h3>
+        <p><strong>$${p.price.toFixed(2)} MXN</strong></p>
+        <button onclick="toggleDescription(${p.id})">Ver más</button>
+        <div class="product-description" id="desc-${p.id}">${p.description}</div>
+        <button onclick="addToCart(${p.id})">Agregar al carrito</button>
+      `;
+      section.appendChild(card);
+    });
+  }
+
+  function toggleDescription(id) {
+    const desc = document.getElementById("desc-" + id);
+    desc.style.display = desc.style.display === "block" ? "none" : "block";
+  }
+
+  function addToCart(id) {
+    const p = products.find(pr => pr.id === id);
+    const existing = cart.find(pr => pr.id === id);
+    if (existing) existing.quantity++;
+    else cart.push({ ...p, quantity: 1 });
+    updateCart();
+  }
+
+  function decreaseFromCart(id) {
+    const item = cart.find(p => p.id === id);
+    if (item) {
+      item.quantity--;
+      if (item.quantity <= 0) {
+        cart = cart.filter(p => p.id !== id);
+      }
+      updateCart();
+    }
+  }
+
+  function updateCart() {
+    const cartSection = document.getElementById("cart");
+    const cartItems = document.getElementById("cart-items");
+    const totalPrice = document.getElementById("total-price");
+
+    cartItems.innerHTML = "";
+    let total = 0;
+
+    cart.forEach(item => {
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <td>${item.name}</td>
+        <td>${item.quantity}</td>
+        <td>$${(item.price * item.quantity).toFixed(2)}</td>
+        <td><button class="remove-btn" onclick="decreaseFromCart(${item.id})">Eliminar 1</button></td>
+      `;
+      cartItems.appendChild(row);
+      total += item.price * item.quantity;
+    });
+
+    totalPrice.textContent = total.toFixed(2);
+    cartSection.classList.toggle("hidden", cart.length === 0);
+  }
+
+  function updatePaypalAmount() {
+    const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    document.getElementById("paypal-amount").value = total.toFixed(2);
+  }
+
+  function validateShippingForm() {
+    const nombre = document.getElementById("nombre").value.trim();
+    const direccion = document.getElementById("direccion").value.trim();
+    if (!nombre || !direccion) {
+      alert("Por favor, completa tu nombre y dirección de envío.");
+      return false;
+    }
+    return true;
+  }
+
+  displayProducts();
+</script>
+
+</body>
+</html>
